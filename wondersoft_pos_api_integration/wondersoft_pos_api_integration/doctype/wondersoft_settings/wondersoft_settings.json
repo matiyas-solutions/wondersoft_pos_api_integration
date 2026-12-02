@@ -1,0 +1,364 @@
+{
+ "actions": [],
+ "creation": "2026-11-23 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "connection_section",
+  "enabled",
+  "base_url",
+  "username",
+  "password",
+  "connection_cb",
+  "verify_ssl",
+  "request_timeout",
+  "sync_section",
+  "company",
+  "sync_start_date",
+  "days_per_request",
+  "page_size",
+  "lookback_days",
+  "sync_cb",
+  "sync_sales",
+  "sync_sales_returns",
+  "sync_purchases",
+  "sync_purchase_returns",
+  "sync_cancelled_sales",
+  "posting_section",
+  "sales_item",
+  "purchase_item",
+  "default_cost_center",
+  "posting_cb",
+  "sales_vat_account",
+  "purchase_vat_account",
+  "round_off_account",
+  "parties_section",
+  "create_missing_parties",
+  "parties_cb",
+  "customer_group",
+  "supplier_group",
+  "stores_section",
+  "store_mappings",
+  "payment_modes_section",
+  "payment_mode_mappings",
+  "status_section",
+  "last_sync_at",
+  "last_sync_sales",
+  "last_sync_sales_return",
+  "status_cb",
+  "last_sync_purchase",
+  "last_sync_purchase_return",
+  "last_sync_cancelled_sales"
+ ],
+ "fields": [
+  {
+   "fieldname": "connection_section",
+   "fieldtype": "Section Break",
+   "label": "eShopaid Connection"
+  },
+  {
+   "description": "Run the hourly sync",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "description": "Up to and including eShopaidService.svc, e.g. https://host:7101/eShopaidRestService/eShopaidService.svc",
+   "fieldname": "base_url",
+   "fieldtype": "Data",
+   "label": "Base URL",
+   "mandatory_depends_on": "enabled"
+  },
+  {
+   "fieldname": "username",
+   "fieldtype": "Data",
+   "label": "Username",
+   "mandatory_depends_on": "enabled"
+  },
+  {
+   "fieldname": "password",
+   "fieldtype": "Password",
+   "label": "Password",
+   "mandatory_depends_on": "enabled"
+  },
+  {
+   "fieldname": "connection_cb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "verify_ssl",
+   "fieldtype": "Check",
+   "label": "Verify SSL Certificate"
+  },
+  {
+   "default": "300",
+   "description": "eShopaid can take over a minute to answer; a timed-out request is retried once",
+   "fieldname": "request_timeout",
+   "fieldtype": "Int",
+   "label": "Request Timeout (seconds)"
+  },
+  {
+   "fieldname": "sync_section",
+   "fieldtype": "Section Break",
+   "label": "Sync"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "mandatory_depends_on": "enabled",
+   "options": "Company"
+  },
+  {
+   "description": "Documents dated before this are never pulled",
+   "fieldname": "sync_start_date",
+   "fieldtype": "Date",
+   "label": "Sync Start Date",
+   "mandatory_depends_on": "enabled"
+  },
+  {
+   "default": "1",
+   "description": "Date range sent in one request; pages are walked automatically",
+   "fieldname": "days_per_request",
+   "fieldtype": "Int",
+   "label": "Days per Request"
+  },
+  {
+   "default": "100",
+   "description": "Sent as HEADER_PAGESIZE. Wondersoft's limit is 100.",
+   "fieldname": "page_size",
+   "fieldtype": "Int",
+   "label": "Records per Page"
+  },
+  {
+   "default": "2",
+   "description": "Each run re-reads this many days before the last synced date. Already synced documents are skipped.",
+   "fieldname": "lookback_days",
+   "fieldtype": "Int",
+   "label": "Lookback Days"
+  },
+  {
+   "fieldname": "sync_cb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "sync_sales",
+   "fieldtype": "Check",
+   "label": "Sales"
+  },
+  {
+   "default": "1",
+   "fieldname": "sync_sales_returns",
+   "fieldtype": "Check",
+   "label": "Sales Returns"
+  },
+  {
+   "default": "1",
+   "fieldname": "sync_purchases",
+   "fieldtype": "Check",
+   "label": "Purchases (GRN)"
+  },
+  {
+   "default": "1",
+   "fieldname": "sync_purchase_returns",
+   "fieldtype": "Check",
+   "label": "Purchase Returns"
+  },
+  {
+   "default": "1",
+   "fieldname": "sync_cancelled_sales",
+   "fieldtype": "Check",
+   "label": "Cancelled Sales"
+  },
+  {
+   "fieldname": "posting_section",
+   "fieldtype": "Section Break",
+   "label": "Posting"
+  },
+  {
+   "description": "Non-stock item used on every sales invoice and credit note",
+   "fieldname": "sales_item",
+   "fieldtype": "Link",
+   "label": "Sales Item",
+   "mandatory_depends_on": "enabled",
+   "options": "Item"
+  },
+  {
+   "description": "Non-stock item used on every purchase invoice and debit note",
+   "fieldname": "purchase_item",
+   "fieldtype": "Link",
+   "label": "Purchase Item",
+   "mandatory_depends_on": "enabled",
+   "options": "Item"
+  },
+  {
+   "fieldname": "default_cost_center",
+   "fieldtype": "Link",
+   "label": "Default Cost Center",
+   "options": "Cost Center"
+  },
+  {
+   "fieldname": "posting_cb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sales_vat_account",
+   "fieldtype": "Link",
+   "label": "Output VAT Account",
+   "mandatory_depends_on": "enabled",
+   "options": "Account"
+  },
+  {
+   "fieldname": "purchase_vat_account",
+   "fieldtype": "Link",
+   "label": "Input VAT Account",
+   "mandatory_depends_on": "enabled",
+   "options": "Account"
+  },
+  {
+   "fieldname": "round_off_account",
+   "fieldtype": "Link",
+   "label": "Round Off Account",
+   "mandatory_depends_on": "enabled",
+   "options": "Account"
+  },
+  {
+   "fieldname": "parties_section",
+   "fieldtype": "Section Break",
+   "label": "Customers and Suppliers"
+  },
+  {
+   "default": "1",
+   "description": "Create a Customer or Supplier from the bill when its eShopaid code is not found",
+   "fieldname": "create_missing_parties",
+   "fieldtype": "Check",
+   "label": "Create Missing Customers and Suppliers"
+  },
+  {
+   "fieldname": "parties_cb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "customer_group",
+   "fieldtype": "Link",
+   "label": "Customer Group",
+   "mandatory_depends_on": "create_missing_parties",
+   "options": "Customer Group"
+  },
+  {
+   "fieldname": "supplier_group",
+   "fieldtype": "Link",
+   "label": "Supplier Group",
+   "mandatory_depends_on": "create_missing_parties",
+   "options": "Supplier Group"
+  },
+  {
+   "fieldname": "stores_section",
+   "fieldtype": "Section Break",
+   "label": "Stores"
+  },
+  {
+   "fieldname": "store_mappings",
+   "fieldtype": "Table",
+   "label": "Store Mapping",
+   "options": "Wondersoft Store Mapping"
+  },
+  {
+   "fieldname": "payment_modes_section",
+   "fieldtype": "Section Break",
+   "label": "Payment Modes"
+  },
+  {
+   "fieldname": "payment_mode_mappings",
+   "fieldtype": "Table",
+   "label": "Payment Mode Mapping",
+   "options": "Wondersoft Payment Mode Mapping"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "status_section",
+   "fieldtype": "Section Break",
+   "label": "Sync Status"
+  },
+  {
+   "fieldname": "last_sync_at",
+   "fieldtype": "Datetime",
+   "label": "Last Run",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync_sales",
+   "fieldtype": "Date",
+   "label": "Sales Synced Up To",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync_sales_return",
+   "fieldtype": "Date",
+   "label": "Sales Returns Synced Up To",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status_cb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_sync_purchase",
+   "fieldtype": "Date",
+   "label": "Purchases Synced Up To",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync_purchase_return",
+   "fieldtype": "Date",
+   "label": "Purchase Returns Synced Up To",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync_cancelled_sales",
+   "fieldtype": "Date",
+   "label": "Cancellations Synced Up To",
+   "read_only": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-02 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Wondersoft Pos Api Integration",
+ "name": "Wondersoft Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
