@@ -98,6 +98,15 @@ class EshopaidClient:
 				return
 			page_no += 1
 
+	def process(self, method, extra_headers=None, force_refresh=False):
+		"""Raw ProcessData call for any method. Returns the parsed body."""
+		headers = {
+			"SERVICE_METHODNAME": method,
+			"AUTHORIZATION": self.get_token(force_refresh=force_refresh),
+			**(extra_headers or {}),
+		}
+		return self._post("ProcessData", headers)
+
 	# --------------------------------------------------------------- transport
 
 	def _post(self, endpoint, headers):

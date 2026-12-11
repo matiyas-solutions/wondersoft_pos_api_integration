@@ -71,7 +71,7 @@ Frappe/ERPNext **v16** app. Retail client in **Oman** (VAT 5%, OMR, 3 decimals).
   - The grand total is checked against eShopaid before submit.
   - A return gets `return_against` only when it is the first return against that original (qty 1 generic item). Later returns post as standalone notes that carry `wondersoft_ref_wsdn`.
 - `eshopaid/sync.py`: date window per document type (last synced date minus lookback, never before the start date), one Sync Log per WSDN, savepoint per document, and the window advances only after a whole chunk is read. Run order: Sales, Purchase, Sales Return, Purchase Return, Cancelled Sales.
-- `eshopaid/api.py`: Test Connection, Sync Now / date range, Retry.
+- `eshopaid/api.py`: Test Connection, Test Master APIs (`test_master_api`, one method per request, read-only), Sync Now / date range, Retry.
 - `eshopaid/test_sync_scenario.py`: end-to-end test with a fake eShopaid server (patched `requests.post`). It covers cash, split + rounding, credit, B2B, a pre-cancelled bill, an unmapped mode + retry, first and second returns, GRN and debit note, CancelledSales, and idempotency. It creates its own `_Test Wondersoft LLC` company, restores Wondersoft Settings afterwards, and refuses to run while the sync is enabled. Run: `bench --site <dev-site> run-tests --module wondersoft_pos_api_integration.eshopaid.test_sync_scenario`.
 - **UAT (from Wondersoft, Dec 2026):** the base URL path is `.../eShopaidRestServiceUAT/eshopaidservice.svc`, and requests send `HEADER_PAGESIZE` (max 100; setting "Records per Page"). Their GetToken sample uses `Content-Type: application/xml`, so the client reads XML or JSON (`parse.xml_to_dict`). Credentials live only in Wondersoft Settings, never in the repo.
 - `install.py`: custom fields `wondersoft_doc_number` / `wondersoft_ref_doc_number` (the keys) and `wondersoft_wsdn` / `wondersoft_ref_wsdn` (for reference) on Sales and Purchase Invoice, `wondersoft_customer_code` (Customer), `wondersoft_supplier_code` (Supplier).
@@ -89,16 +89,42 @@ Frappe/ERPNext **v16** app. Retail client in **Oman** (VAT 5%, OMR, 3 decimals).
 - **Purchase paging:** `PullPurchase` returns 10 per page even with `HEADER_PAGESIZE: 100`.
 - **Cancelled sales:** `PullSales` with `HEADER_MODE = CancelledSales` works. `IsCancelled = 1` and `CancelledDate` is set.
 
+## Master APIs (documented by Wondersoft, Dec 2026)
+All four go to `POST .../ProcessData` with `SERVICE_METHODNAME`, `AUTHORIZATION` and an empty body.
+- `PullStores`: `HEADER_DATEFILTER` (format not confirmed yet), `HEADER_PAGENO`, optional `HEADER_CLUSTERCODE`. Returns `StoreCode` (internal), `StoreName`, `AlternateStoreCode` (the code passed as STORECODE to the other APIs), `IsActive`.
+- `PullPaymentModes`: `HEADER_FROMDATE`, `HEADER_TODATE`. Response fields are not documented.
+- `PullCustomers` (plural): `HEADER_STORECODE` (AlternateStoreCode), `HEADER_FROMDATE`, `HEADER_TODATE`, `HEADER_PAGENO`. Response fields are not documented.
+- `PullSupplier` (singular): the same headers as PullCustomers. Response fields are not documented.
+- **UAT check (5 Dec 2026):** all four are enabled now (they returned 401 before). Their responses do **not** use `WsTransaction`, and none carries a PageSummary:
+  - PullStores: `Response.Data.Store[]`, 17 stores. Fields include AlternateStoreCode (the code the transactions use), StoreName, ActiveStatus, addresses, CreatedOn, ModifiedOn.
+  - PullPaymentModes: `Response.MasterPayments.PaymentModeLink[]`, one row per store per mode (51 rows): PaymentModeName, PaymentModeType, StoreCode.
+  - PullCustomers: `Response.Customers.Customer[]`. 995 customers for store WH in one response. Fields include CustomerCode, WSCustomerCode, CustomerName, IsActive, AllowCredit, CreditLimit, GSTIN/TIN, CAMobile, and CA*/BA*/DA* address blocks.
+  - PullSupplier: 157 suppliers with no filters, and 118 with a date range. **Sending a store code gives "No Data Found"**, so don't send one. Fields include SupplierCode, WSSupplierCode, SupplierName, GSTNumber, IsActive, SupplierType, DealerType, and SP* address and contact fields.
+- `PullPurchase` is 10 per page by design, and Wondersoft has confirmed this will not change. Calling PullSupplier without a store code is also by design. Wondersoft confirms the DocNumber format stays the same in Live.
+- A test purchase return made against a GRN has to be created on UAT by the Alsaam team.
+- **Customer key:** `CustomerCode` in PullCustomers is the same as `CustomerCode` in PullSales: the Alternate Code from the Wondersoft customer master. Match on it (`wondersoft_customer_code`). Do not use `WSCustomerCode`.
+- **PullCustomers** must be called once per store (`HEADER_STORECODE`), with `HEADER_FROMDATE` / `HEADER_TODATE` (a created-or-modified delta). The customer master has no B2B filter. `HEADER_B2BFLAG` applies only to PullSales.
+- Still unanswered: whether PullCustomers or PullSupplier ever return more than one page (no PageSummary is sent), and whether a customer is shared across stores.
+- Purchase returns: Wondersoft says the original GRN comes in `RefDocNumber` for returns made against a purchase, and is empty for open returns. All 5 UAT returns on 1 Nov have it empty.
+
 ## Promised by Wondersoft (not received yet)
 - Test base URL, username, password and sample data. Live access follows test sign-off.
 - Store code list (also available from `PullStores`) and PaymentMode code list
-- `PullCustomer` / `PullSupplier` documentation, and confirmation of a modified-since filter
+- Access to the master APIs on UAT (currently 401), their response field lists, the `HEADER_DATEFILTER` format, and whether the customer/supplier date range filters on created or modified date
 - The Response Codes section and the corrected field types
 - IP whitelisting is handled by the client's IT team, not Wondersoft.
 
+## Wondersoft's answers (Dec 2026), checked against real UAT data
+- **Time zone:** DocDate and DocTime are Oman local time (UTC+4), with no offset. Post the dates as they are.
+- **B2B flag:** `HEADER_B2BFLAG` = 1 gives B2B only, 0 gives B2C only, and leaving it out gives all bills. The flag follows the bill type, not the location, and stores do issue B2B bills (MGM, MOO, AV and others). Posting already classifies by `BusinessTransactionType`, and the store gives the cost centre.
+- **Page size:** Wondersoft says it is fixed by the server and there is no page-size header. In practice, PullSales honours `HEADER_PAGESIZE` (size 1 gave PageCount 818), while PullPurchase stays at 10. We page through `PageCount` either way.
+- **Unique key:** Wondersoft says WSDN is unique and DocNumber can repeat. Real data says otherwise: 416 groups of 10 sales bills share one WSDN (for example `00AVE04126_16563`). Our `DocNumber` (`20261103_AVE_4_1_165639`) already combines date, store, terminal, series and bill number, which is the composite key Wondersoft itself recommends. **Keep DocNumber.**
+- **Purchase return → GRN:** Wondersoft says `WSGRNNumber` / `PurchaseDocNumber` / `PurchaseDocSeries` hold the original GRN. In real data they hold the return's own number (`WSGRNNumber` 4180 on return `000PR01126_04180`, series `000PR01126_`), while GRNs use the `PD` series. Do not link on them until Wondersoft confirms.
+- **Refund sign:** Wondersoft recommends the absolute value, with the document type deciding the direction, which is what we already do. Examples sent to them: `000SR09126_06874/75/76`.
+- **Customers and suppliers:** `PullCustomers` is a delta pull. `HEADER_FROMDATE` is mandatory, and the range covers both created and modified records. `PullSupplier` has no date filter and returns the full list, matched on `SupplierCode`; it includes SupplierCode, SupplierName, GSTNumber/VAT, SupplierType, DealerType, address and contact. Both methods still return 401 on UAT.
+
 ## Still unclear (do not guess these; leave them configurable)
-- Time zone of the dates and times, and whether amounts are VAT-inclusive. Wondersoft's answer was "as per application configuration".
-- What `HEADER_B2BFLAG` really separates. The answer ("separates B2B both warehouse bills and retail store bills") is ambiguous: can retail stores also issue B2B bills? Until this is clear, classify bills by store code and treat the flag as secondary.
+- Whether amounts are VAT-inclusive ("as per application configuration")
 - The method name and fields for cancelled sales (`HEADER_MODE=CancelledSales` or a separate method?), and the cancellation date
 - The field names for the rounding amount and the return → original reference
 - Whether OtherCharges carry VAT
