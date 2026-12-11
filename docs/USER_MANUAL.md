@@ -122,7 +122,10 @@ Typical setup:
 |---|---|---|
 | CASH | Payment | Cash |
 | CC | Payment | Credit Card |
+| CreditCard | Payment | Credit Card |
 | Credit | Credit | *(leave empty)* |
+
+Card refunds on sales returns arrive as `CreditCard`, while card payments on sales arrive as `CC`. Keep both rows.
 
 A bill with a payment mode that is not in this table is **not posted**. It shows as *Failed* with the message "Payment mode … is not mapped".
 

@@ -87,7 +87,7 @@ Frappe/ERPNext **v16** app. Retail client in **Oman** (VAT 5%, OMR, 3 decimals).
 - **Transport:** the server answers JSON. The certificate is valid. Requests need an empty body (`Content-Length: 0`, otherwise HTTP 411).
 - **Speed and volume:** responses are slow and uneven (15–46 s for the same call), so the timeout is 300 s with one retry. Volume is about 14,500 sales a month (about 480 a day, 8 pages a day) and about 30 sales returns a day.
 - **Stores:** store codes are short letters (`AV`, `MOO`, `MGM`, `NNM`, `MAB`, `MOM`, `CCS`, `AAB`, `SGM`, …). The warehouse is `WH` (`StoreCode` on B2B sales, `AlternateStoreCode` on purchases).
-- **Payment modes:** `PaymentModeCode` values are `CASH`, `CC` (label CreditCard, ModeType = card brand) and `Credit`.
+- **Payment modes:** `PaymentModeCode` values are `CASH`, `CC` (label CreditCard, ModeType = card brand) and `Credit`. Card refunds on sales returns come as `CreditCard`, so map both. Store `RMA` (code 12) also bills sales and is not in the original store list.
 - **Sales totals:** `TotalNet` = sum of payments on every bill checked, and `ROD` was always 0. Transport charges (`ShippingCharge`, `OtherCharges.Charge` ChargeType DEBIT) are inside `TotalNet` and carry **no VAT** (`TaxableValue` excludes them). They currently post inside the sales item amount.
 - **B2B and credit:** B2B bills come from store `WH`, paid with `Credit` and carrying a customer code. Some B2C bills carry `CustomerCode = MURS001` with a different `WSCustomerCode` on each bill. They are fully paid, so they post to walk-in.
 - **Sales returns:** each one has `RefWSDN`. **The payment sign is inconsistent** (some refunds come as +, some as −, against a negative `TotalNet`), so posting uses the absolute payment amount.
