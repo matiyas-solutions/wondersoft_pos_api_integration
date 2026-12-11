@@ -90,6 +90,9 @@ Save, then click **Test Connection**. You should see *"Connected. eShopaid issue
 
 All suppliers are brought in. Credit limits are not copied from eShopaid: set them in ERPNext if you want them.
 
+- **Same name, different code:** when a new customer or supplier has the same name as one already in ERPNext, its eShopaid code is added to its name, for example "RAJU (938)". Two different parties are never merged.
+- **Older customers:** the customer sync brings in customers created or changed from the **Sync Start Date** onwards. To also update older customers, run **Sync Date Range** once, with only *Customers* ticked, from an early date. The full list is large (about 165,000), so this can take a few hours.
+
 Each customer and supplier has an **eShopaid Customer Code** / **eShopaid Supplier Code** field. The integration finds the party through this code. If you create a customer or supplier by hand for an existing eShopaid code, fill in this field.
 
 #### 3.5 Stores
