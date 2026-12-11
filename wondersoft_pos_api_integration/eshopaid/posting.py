@@ -68,6 +68,11 @@ def _find_party(doctype, code_field, codes):
 	return None
 
 
+def unique_party_name(doctype, name, code):
+	"""Same name, different eShopaid code (e.g. two customers called RAJU): keep them apart, never merge."""
+	return f"{name} ({code})" if frappe.db.exists(doctype, name) else name
+
+
 def get_or_create_customer(settings, record):
 	"""Customer for the bill's customer code, or None when the bill has no code."""
 	codes = [c for c in (parse.first(record, "CustomerCode"), parse.first(record, "WSCustomerCode")) if c]
@@ -81,7 +86,7 @@ def get_or_create_customer(settings, record):
 	customer = frappe.get_doc(
 		{
 			"doctype": "Customer",
-			"customer_name": parse.first(record, "CustomerName", "OrdCustomerName") or codes[0],
+			"customer_name": unique_party_name("Customer", parse.first(record, "CustomerName", "OrdCustomerName") or codes[0], codes[0]),
 			"customer_type": "Company",
 			"customer_group": _require(settings.customer_group, _("Customer Group")),
 			CUSTOMER_CODE_FIELD: codes[0],
@@ -103,7 +108,7 @@ def get_or_create_supplier(settings, record):
 	supplier = frappe.get_doc(
 		{
 			"doctype": "Supplier",
-			"supplier_name": parse.first(record, "SupplierName") or codes[0],
+			"supplier_name": unique_party_name("Supplier", parse.first(record, "SupplierName") or codes[0], codes[0]),
 			"supplier_group": _require(settings.supplier_group, _("Supplier Group")),
 			SUPPLIER_CODE_FIELD: codes[0],
 		}

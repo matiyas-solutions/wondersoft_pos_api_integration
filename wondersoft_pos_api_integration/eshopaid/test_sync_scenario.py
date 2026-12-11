@@ -187,6 +187,8 @@ class TestSyncScenario(IntegrationTestCase):
 				{"CustomerCode": f"C{run}", "CustomerName": f"Credit Cust {run}", "AllowCredit": "1", "IsActive": "1",
 				 "GSTIN": f"OM{run}", "CAMobile": "99999999"},
 				{"CustomerCode": f"RT{run}", "CustomerName": "Retail shopper", "AllowCredit": "0", "IsActive": "1"},
+				# same name as the first, different code: must become a second customer, not merge
+				{"CustomerCode": f"C2{run}", "CustomerName": f"Credit Cust {run}", "AllowCredit": "1", "IsActive": "1"},
 			]),
 			"PullSupplier": ("Suppliers", "Supplier", [
 				{"SupplierCode": f"V{run}", "SupplierName": f"Supplier {run}", "GSTNumber": f"OMV{run}", "IsActive": "1"},
@@ -233,12 +235,13 @@ class TestSyncScenario(IntegrationTestCase):
 		self.assertIn("2", [h["HEADER_PAGENO"] for h in data_requests if h.get("HEADER_MODE") == "Sales"])
 		self.assertEqual(first["Sales"], {"synced": 6, "failed": 1, "skipped": 1})
 
-		# masters: suppliers without a store code, customers per store; retail customers are not added
+		# masters: suppliers without a store code, customers for all stores (blank code); retail customers are not added
 		self.assertFalse(any("HEADER_STORECODE" in h for h in requests_seen if h["SERVICE_METHODNAME"] == "PullSupplier"))
-		self.assertEqual({h["HEADER_STORECODE"] for h in requests_seen if h["SERVICE_METHODNAME"] == "PullCustomers"}, {"S501", "WH001"})
-		self.assertEqual((first["Customers"]["created"], first["Customers"]["ignored"]), (1, 1))
+		self.assertEqual({h["HEADER_STORECODE"] for h in requests_seen if h["SERVICE_METHODNAME"] == "PullCustomers"}, {""})
+		self.assertEqual((first["Customers"]["created"], first["Customers"]["ignored"]), (2, 1))
+		self.assertEqual(frappe.db.get_value("Customer", {"wondersoft_customer_code": f"C2{run}"}, "customer_name"), f"Credit Cust {run} (C2{run})")
 		self.assertEqual(first["Suppliers"]["created"], 1)
-		self.assertEqual(second["Customers"]["unchanged"], 1)
+		self.assertEqual(second["Customers"]["updated"] + second["Customers"]["unchanged"], 2)
 		self.assertEqual(frappe.db.get_value("Customer", {"wondersoft_customer_code": f"C{run}"}, "tax_id"), f"OM{run}")
 		self.assertFalse(frappe.db.exists("Customer", {"wondersoft_customer_code": f"RT{run}"}))
 		self.assertEqual(frappe.db.get_value("Supplier", {"wondersoft_supplier_code": f"V{run}"}, "tax_id"), f"OMV{run}")
