@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, getdate, today
 
-from wondersoft_pos_api_integration.eshopaid import parse, sync
+from wondersoft_pos_api_integration.eshopaid import masters, parse, sync
 from wondersoft_pos_api_integration.eshopaid.client import EMPTY_RESULT_MARKERS, EshopaidAPIError, EshopaidClient
 
 ALLOWED_ROLES = ("System Manager", "Accounts Manager")
@@ -26,18 +26,6 @@ def test_connection():
 
 
 MASTER_METHODS = ("PullStores", "PullPaymentModes", "PullCustomers", "PullSupplier")
-
-
-def _master_records(response):
-	"""Master methods wrap records differently from transactions:
-	``Data.Store``, ``MasterPayments.PaymentModeLink``, ``Customers.Customer``."""
-	for key, value in response.items():
-		if key in ("Result", "Continue", "FailureReason", "WsTransaction") or not isinstance(value, dict):
-			continue
-		for inner in value.values():
-			if isinstance(inner, list | dict):
-				return parse.as_list(inner)
-	return []
 
 
 @frappe.whitelist()
@@ -73,7 +61,7 @@ def test_master_api(method, store_code=None, from_date=None, to_date=None):
 			return {"method": method, "ok": True, "message": _("Working, but no records for this filter ({0})").format(reason)}
 		return {"method": method, "ok": False, "message": reason[:500]}
 
-	docs = parse.documents(body) or _master_records(response)
+	docs = parse.documents(body) or masters.records(response)
 	page_count, _page_no, _nodes = parse.page_summary(body)
 	return {
 		"method": method,

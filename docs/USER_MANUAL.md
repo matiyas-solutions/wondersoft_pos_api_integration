@@ -69,6 +69,7 @@ Save, then click **Test Connection**. You should see *"Connected. eShopaid issue
 | **Records per Page** | Keep 100 |
 | **Lookback Days** | Keep 2. Each run re-reads the last 2 days, to catch late bills. Bills already posted are skipped. |
 | **Sales / Sales Returns / Purchases (GRN) / Purchase Returns / Cancelled Sales** | Tick the document types to sync |
+| **Customers / Suppliers** | Tick to keep customer and supplier details (name, VAT number, active) updated from eShopaid. They run before the bills in every sync. |
 
 #### 3.3 Posting
 
@@ -84,7 +85,10 @@ Save, then click **Test Connection**. You should see *"Connected. eShopaid issue
 | Field | What to enter |
 |---|---|
 | **Create Missing Customers and Suppliers** | When ticked, a B2B or credit customer, or a supplier, that is not yet in ERPNext is created automatically from the bill. When unticked, that bill fails until you create the party yourself. |
+| **Sync All eShopaid Customers** | Keep unticked. Unticked, the customer sync only updates customers already in ERPNext and adds credit customers. Ticked, it adds every eShopaid customer, including retail shoppers. |
 | **Customer Group / Supplier Group** | The group for parties the integration creates |
+
+All suppliers are brought in. Credit limits are not copied from eShopaid: set them in ERPNext if you want them.
 
 Each customer and supplier has an **eShopaid Customer Code** / **eShopaid Supplier Code** field. The integration finds the party through this code. If you create a customer or supplier by hand for an existing eShopaid code, fill in this field.
 
@@ -167,7 +171,7 @@ Each log also keeps the original **eShopaid Payload** (collapsed at the bottom).
 Every morning:
 
 1. Open **Wondersoft Sync Log**, filter **Status = Failed**, and fix anything listed (section 7).
-2. Compare yesterday's totals per store with the eShopaid day-end report. In ERPNext, use the Sales Register or Sales Invoice list, filtered by date and cost centre.
+2. Open the **Wondersoft Daily Check** report. It opens on yesterday and shows, for each store and document type, the eShopaid count and total next to the ERPNext count and total. **Difference** and **Not Posted** should both be 0, and any row that doesn't match shows in red. Compare its store totals with the eShopaid day-end report.
 3. Check that each store's **walk-in customer balance is zero**. A fully paid retail bill and its returns always net to zero.
 
 ### 7. Fixing failed documents
@@ -224,6 +228,9 @@ Use **Sync Date Range**. Documents already posted are skipped, so running a peri
 
 **A new store has opened.**
 Create its cost centre and walk-in customer, then add a row in **Wondersoft Settings > Stores**. Bills that failed in the last few days post on the next run. For older ones, click **Retry** or use **Sync Date Range**.
+
+**A customer or supplier was not updated.**
+Customer and supplier errors are recorded in ERPNext's **Error Log**, titled "Wondersoft sync: Customer …" or "Wondersoft sync: Supplier …". They are not in the Sync Log.
 
 **The sync stopped running.**
 Check **Last Run** in Sync Status. If it is old, check that **Enabled** is ticked, click **Test Connection**, and ask your system administrator to confirm the scheduler is running. Connection errors are also recorded in ERPNext's **Error Log**, titled "Wondersoft sync: …".

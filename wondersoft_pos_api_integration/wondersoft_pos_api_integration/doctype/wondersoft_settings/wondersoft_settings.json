@@ -24,6 +24,8 @@
   "sync_purchases",
   "sync_purchase_returns",
   "sync_cancelled_sales",
+  "sync_customers",
+  "sync_suppliers",
   "posting_section",
   "sales_item",
   "purchase_item",
@@ -34,6 +36,7 @@
   "round_off_account",
   "parties_section",
   "create_missing_parties",
+  "sync_all_customers",
   "parties_cb",
   "customer_group",
   "supplier_group",
@@ -48,7 +51,8 @@
   "status_cb",
   "last_sync_purchase",
   "last_sync_purchase_return",
-  "last_sync_cancelled_sales"
+  "last_sync_cancelled_sales",
+  "last_sync_customers"
  ],
  "fields": [
   {
@@ -173,6 +177,18 @@
    "label": "Cancelled Sales"
   },
   {
+   "default": "1",
+   "fieldname": "sync_customers",
+   "fieldtype": "Check",
+   "label": "Customers"
+  },
+  {
+   "default": "1",
+   "fieldname": "sync_suppliers",
+   "fieldtype": "Check",
+   "label": "Suppliers"
+  },
+  {
    "fieldname": "posting_section",
    "fieldtype": "Section Break",
    "label": "Posting"
@@ -235,6 +251,13 @@
    "fieldname": "create_missing_parties",
    "fieldtype": "Check",
    "label": "Create Missing Customers and Suppliers"
+  },
+  {
+   "default": "0",
+   "description": "Off: only update customers already in ERPNext, and add credit customers (AllowCredit). On: add every eShopaid customer, including retail.",
+   "fieldname": "sync_all_customers",
+   "fieldtype": "Check",
+   "label": "Sync All eShopaid Customers"
   },
   {
    "fieldname": "parties_cb",
@@ -320,6 +343,12 @@
    "fieldname": "last_sync_cancelled_sales",
    "fieldtype": "Date",
    "label": "Cancellations Synced Up To",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync_customers",
+   "fieldtype": "Date",
+   "label": "Customers Synced Up To",
    "read_only": 1
   }
  ],

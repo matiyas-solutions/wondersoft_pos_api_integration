@@ -104,6 +104,7 @@ class TestSyncScenario(IntegrationTestCase):
 			"round_off_account": acc(account_type="Round Off", is_group=0),
 			"create_missing_parties": 1, "customer_group": _leaf("Customer Group"), "supplier_group": _leaf("Supplier Group"),
 			"sync_sales": 1, "sync_sales_returns": 1, "sync_purchases": 1, "sync_purchase_returns": 1, "sync_cancelled_sales": 1,
+			"sync_customers": 1, "sync_suppliers": 1, "sync_all_customers": 0,
 		})
 		settings.set("store_mappings", [
 			{"store_code": "S501", "store_name": "Boulevard", "walk_in_customer": WALK_IN, "cost_center": f"Boulevard - {ABBR}"},
@@ -115,6 +116,8 @@ class TestSyncScenario(IntegrationTestCase):
 			{"eshopaid_payment_mode": "CREDIT", "treatment": "Credit"},
 		])
 		settings.save(ignore_permissions=True)
+		# an interrupted earlier run can leave failed logs on the test-only stores, which the daily check would count
+		frappe.db.delete("Wondersoft Sync Log", {"store_code": ["in", ["S501", "WH001"]], "status": ["in", ["Failed", "Pending"]]})
 		frappe.db.commit()
 
 	@classmethod
@@ -178,6 +181,17 @@ class TestSyncScenario(IntegrationTestCase):
 				"NetAmount": "20.880000", "NetTax": "0.880000", "Rod": "0.120000", "RefWSDN": f"W{run}P1",
 			}],
 		}
+		# Masters use their own layout (no WsTransaction, no PageSummary).
+		masters_data = {
+			"PullCustomers": ("Customers", "Customer", [
+				{"CustomerCode": f"C{run}", "CustomerName": f"Credit Cust {run}", "AllowCredit": "1", "IsActive": "1",
+				 "GSTIN": f"OM{run}", "CAMobile": "99999999"},
+				{"CustomerCode": f"RT{run}", "CustomerName": "Retail shopper", "AllowCredit": "0", "IsActive": "1"},
+			]),
+			"PullSupplier": ("Suppliers", "Supplier", [
+				{"SupplierCode": f"V{run}", "SupplierName": f"Supplier {run}", "GSTNumber": f"OMV{run}", "IsActive": "1"},
+			]),
+		}
 		requests_seen = []
 
 		def fake_post(url, headers=None, **kwargs):
@@ -186,6 +200,11 @@ class TestSyncScenario(IntegrationTestCase):
 			if method == "GetToken":
 				return Response({"Response": {"Result": "SUCCESS", "Access_Token": "TOKEN"}})
 			self.assertEqual(headers["AUTHORIZATION"], "TOKEN")
+			if method in masters_data:
+				outer, inner, rows = masters_data[method]
+				if headers["HEADER_PAGENO"] != "1":
+					return Response({"Response": {"Result": "FAILURE", "FailureReason": "No Data Found"}})
+				return Response({"Response": {"Result": "SUCCESS", "Continue": "N", outer: {inner: rows}}})
 			docs = data.get((method, headers.get("HEADER_MODE")), [])
 			page, size = int(headers["HEADER_PAGENO"]), 4  # 4 per page, so Sales spans 2 pages
 			chunk = docs[(page - 1) * size : page * size]
@@ -209,10 +228,20 @@ class TestSyncScenario(IntegrationTestCase):
 			return frappe.db.get_value("Wondersoft Sync Log", f"{prefix}-{w(n)}", ["status", "error"], as_dict=True)
 
 		# request headers and paging
-		data_requests = [h for h in requests_seen if h["SERVICE_METHODNAME"] != "GetToken"]
+		data_requests = [h for h in requests_seen if h["SERVICE_METHODNAME"] not in ("GetToken", *masters_data)]
 		self.assertTrue(all(h["HEADER_PAGESIZE"] == "100" for h in data_requests))
 		self.assertIn("2", [h["HEADER_PAGENO"] for h in data_requests if h.get("HEADER_MODE") == "Sales"])
 		self.assertEqual(first["Sales"], {"synced": 6, "failed": 1, "skipped": 1})
+
+		# masters: suppliers without a store code, customers per store; retail customers are not added
+		self.assertFalse(any("HEADER_STORECODE" in h for h in requests_seen if h["SERVICE_METHODNAME"] == "PullSupplier"))
+		self.assertEqual({h["HEADER_STORECODE"] for h in requests_seen if h["SERVICE_METHODNAME"] == "PullCustomers"}, {"S501", "WH001"})
+		self.assertEqual((first["Customers"]["created"], first["Customers"]["ignored"]), (1, 1))
+		self.assertEqual(first["Suppliers"]["created"], 1)
+		self.assertEqual(second["Customers"]["unchanged"], 1)
+		self.assertEqual(frappe.db.get_value("Customer", {"wondersoft_customer_code": f"C{run}"}, "tax_id"), f"OM{run}")
+		self.assertFalse(frappe.db.exists("Customer", {"wondersoft_customer_code": f"RT{run}"}))
+		self.assertEqual(frappe.db.get_value("Supplier", {"wondersoft_supplier_code": f"V{run}"}, "tax_id"), f"OMV{run}")
 
 		s1 = invoice("S1")
 		self.assertEqual((s1.customer, s1.is_pos, s1.grand_total, s1.outstanding_amount), (WALK_IN, 1, 10.5, 0))
@@ -268,3 +297,12 @@ class TestSyncScenario(IntegrationTestCase):
 		settings.save(ignore_permissions=True)
 		sync.retry_log(f"SAL-{w('S6')}")
 		self.assertEqual(log("SAL", "S6").status, "Synced")
+
+		# daily check: once everything is posted, eShopaid and ERPNext agree for every store and type
+		from wondersoft_pos_api_integration.wondersoft_pos_api_integration.report.wondersoft_daily_check import (
+			wondersoft_daily_check as daily_check,
+		)
+
+		_cols, rows = daily_check.execute({"from_date": today(), "to_date": today(), "store_code": "S501"})
+		self.assertTrue(rows)
+		self.assertTrue(all(r.difference == 0 and r.not_posted == 0 for r in rows), rows)

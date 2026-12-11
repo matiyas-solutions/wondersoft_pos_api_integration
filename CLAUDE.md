@@ -71,6 +71,12 @@ Frappe/ERPNext **v16** app. Retail client in **Oman** (VAT 5%, OMR, 3 decimals).
   - The grand total is checked against eShopaid before submit.
   - A return gets `return_against` only when it is the first return against that original (qty 1 generic item). Later returns post as standalone notes that carry `wondersoft_ref_wsdn`.
 - `eshopaid/sync.py`: date window per document type (last synced date minus lookback, never before the start date), one Sync Log per WSDN, savepoint per document, and the window advances only after a whole chunk is read. Run order: Sales, Purchase, Sales Return, Purchase Return, Cancelled Sales.
+- `eshopaid/masters.py`: customer and supplier sync. It runs first in `run_sync` (kinds "Customers" and "Suppliers").
+  - PullSupplier: the full list, no store code. PullCustomers: per mapped store, as a date delta from `last_sync_customers`.
+  - Existing parties are updated (name, tax_id, disabled), and empty values never overwrite ERPNext data. New customers are created only when they have AllowCredit = 1, or when "Sync All eShopaid Customers" is ticked.
+  - Credit limits are not copied, because ERPNext would block credit bills over the limit.
+  - Errors go to the Error Log, not the Sync Log. Paging reads pages until "No Data Found" or a repeated page (`test_masters.py`).
+- Report **Wondersoft Daily Check**: per date, store and document type, the Sync Log totals (eShopaid) against the submitted invoices (ERPNext), with Difference and Not Posted. Cancelled and Skipped bills are excluded, and amounts are compared without sign.
 - `eshopaid/api.py`: Test Connection, Test Master APIs (`test_master_api`, one method per request, read-only), Sync Now / date range, Retry.
 - `eshopaid/test_sync_scenario.py`: end-to-end test with a fake eShopaid server (patched `requests.post`). It covers cash, split + rounding, credit, B2B, a pre-cancelled bill, an unmapped mode + retry, first and second returns, GRN and debit note, CancelledSales, and idempotency. It creates its own `_Test Wondersoft LLC` company, restores Wondersoft Settings afterwards, and refuses to run while the sync is enabled. Run: `bench --site <dev-site> run-tests --module wondersoft_pos_api_integration.eshopaid.test_sync_scenario`.
 - **UAT (from Wondersoft, Dec 2026):** the base URL path is `.../eShopaidRestServiceUAT/eshopaidservice.svc`, and requests send `HEADER_PAGESIZE` (max 100; setting "Records per Page"). Their GetToken sample uses `Content-Type: application/xml`, so the client reads XML or JSON (`parse.xml_to_dict`). Credentials live only in Wondersoft Settings, never in the repo.
@@ -104,7 +110,8 @@ All four go to `POST .../ProcessData` with `SERVICE_METHODNAME`, `AUTHORIZATION`
 - A test purchase return made against a GRN has to be created on UAT by the Alsaam team.
 - **Customer key:** `CustomerCode` in PullCustomers is the same as `CustomerCode` in PullSales: the Alternate Code from the Wondersoft customer master. Match on it (`wondersoft_customer_code`). Do not use `WSCustomerCode`.
 - **PullCustomers** must be called once per store (`HEADER_STORECODE`), with `HEADER_FROMDATE` / `HEADER_TODATE` (a created-or-modified delta). The customer master has no B2B filter. `HEADER_B2BFLAG` applies only to PullSales.
-- Still unanswered: whether PullCustomers or PullSupplier ever return more than one page (no PageSummary is sent), and whether a customer is shared across stores.
+- **Real behaviour (11 Dec 2026), which contradicts the answer above:** PullCustomers ignores `HEADER_STORECODE`, `HEADER_FROMDATE` / `TODATE` and `HEADER_PAGENO`. It always returns the same 995 customers, codes up to about 308220. **Most B2B customers on real bills are missing** (for example 429346 OMAN UNITED INSURANCE), which looks like a server cap. Reported to Wondersoft. Bill posting still creates the missing customers from the bill.
+- On PullSupplier, `SupplierCode` is empty for 145 of 157 rows. The code is in `WSSupplierCode` (matching purchase bills), and each supplier repeats once per store (103 distinct).
 - Purchase returns: Wondersoft says the original GRN comes in `RefDocNumber` for returns made against a purchase, and is empty for open returns. All 5 UAT returns on 1 Nov have it empty.
 
 ## Promised by Wondersoft (not received yet)

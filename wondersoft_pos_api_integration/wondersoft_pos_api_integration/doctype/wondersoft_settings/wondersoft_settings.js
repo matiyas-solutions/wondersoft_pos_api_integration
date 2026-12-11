@@ -120,7 +120,7 @@ frappe.ui.form.on("Wondersoft Settings", {
 						fieldname: "kinds",
 						fieldtype: "MultiSelect",
 						label: __("Documents"),
-						options: "Sales\nSales Return\nPurchase\nPurchase Return\nCancelled Sales",
+						options: "Customers\nSuppliers\nSales\nSales Return\nPurchase\nPurchase Return\nCancelled Sales",
 						description: __("Leave empty for all"),
 					},
 				],

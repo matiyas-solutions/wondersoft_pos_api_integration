@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, getdate, now_datetime, today
 
-from wondersoft_pos_api_integration.eshopaid import parse, posting
+from wondersoft_pos_api_integration.eshopaid import masters, parse, posting
 from wondersoft_pos_api_integration.eshopaid.client import EshopaidAPIError, EshopaidClient
 from wondersoft_pos_api_integration.wondersoft_pos_api_integration.doctype.wondersoft_sync_log.wondersoft_sync_log import (
 	log_name,
@@ -59,6 +59,12 @@ CANCELLED_SALES = {
 	"last_field": "last_sync_cancelled_sales",
 }
 
+# Masters run first, so bills find their customer and supplier already filled in.
+MASTERS = {
+	"Customers": {"setting": "sync_customers", "sync": masters.sync_customers},
+	"Suppliers": {"setting": "sync_suppliers", "sync": lambda settings, client, *_: masters.sync_suppliers(settings, client)},
+}
+
 # Run order matters: originals before their returns, and sales before cancellations.
 RUN_ORDER = ("Sales", "Purchase", "Sales Return", "Purchase Return")
 
@@ -90,14 +96,17 @@ def enqueue_sync(kinds=None, from_date=None, to_date=None):
 def run_sync(kinds=None, from_date=None, to_date=None):
 	settings = frappe.get_doc("Wondersoft Settings")
 	client = EshopaidClient(settings)
-	kinds = kinds or [*RUN_ORDER, "Cancelled Sales"]
+	kinds = kinds or [*MASTERS, *RUN_ORDER, "Cancelled Sales"]
 	summary = {}
 	for kind in kinds:
-		config = CANCELLED_SALES if kind == "Cancelled Sales" else KINDS[kind]
+		config = MASTERS.get(kind) or (CANCELLED_SALES if kind == "Cancelled Sales" else KINDS[kind])
 		if not settings.get(config["setting"]):
 			continue
 		try:
-			summary[kind] = _sync_kind(settings, client, kind, config, from_date, to_date)
+			if kind in MASTERS:
+				summary[kind] = config["sync"](settings, client, from_date, to_date)
+			else:
+				summary[kind] = _sync_kind(settings, client, kind, config, from_date, to_date)
 		except EshopaidAPIError as e:
 			# A connection or API problem stops this kind; the next run retries the same window.
 			frappe.db.rollback()
