@@ -8,7 +8,7 @@ app_license = "mit"
 # Apps
 # ------------------
 
-# required_apps = []
+required_apps = ["erpnext"]
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
@@ -279,3 +279,12 @@ app_license = "mit"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+# Wondersoft (eShopaid) integration
+# ---------------------------------
+
+after_install = "wondersoft_pos_api_integration.install.after_install"
+after_migrate = "wondersoft_pos_api_integration.install.after_migrate"
+
+scheduler_events = {
+	"hourly": ["wondersoft_pos_api_integration.eshopaid.sync.scheduled_sync"],
+}

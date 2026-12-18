@@ -2,6 +2,8 @@
 
 This app used to integrate erpnext with eShopaid
 
+See the [User Manual](docs/USER_MANUAL.md) for setup and daily use.
+
 ### Installation
 
 You can install this app using the [bench](https://github.com/frappe/bench) CLI:
